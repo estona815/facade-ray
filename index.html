@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Facade Ray — Solar reflection study</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M11 33V12l22 9-22 12" fill="none" stroke="#bce3d4" stroke-width="2.5"/><path d="M11 12l22-6" stroke="#f4bd65" stroke-width="2.5"/><circle cx="11" cy="12" r="2.8" fill="white"/></svg></div>
+      <div><h1>Facade Ray</h1><p>Trace a solar reflection from a glazed facade to a pedestrian.</p></div>
+    </header>
+
+    <nav aria-label="Example scenarios" class="presets">
+      <button type="button" data-case="0" aria-pressed="true">Reflection</button>
+      <button type="button" data-case="1" aria-pressed="false">Pane miss</button>
+      <button type="button" data-case="2" aria-pressed="false">Screen interception</button>
+    </nav>
+
+    <div class="workspace">
+      <section class="study">
+        <div class="chart-head"><h2>Street elevation</h2><span>Equal-scale section · m</span></div>
+        <svg id="diagram" aria-labelledby="figure-title figure-description" role="img" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="legend"><span><i class="incoming"></i>Incoming</span><span><i class="outgoing"></i>Reflected</span><span><i class="projected"></i>Construction line</span></div>
+        <div class="outcome" id="outcome" role="status" aria-live="polite" aria-atomic="true">
+          <h2 id="verdict">Ray path</h2><p id="explanation"></p>
+        </div>
+        <dl class="metrics">
+          <div><dt>Required reflection height</dt><dd id="bounce">—</dd></div>
+          <div><dt>Angles that meet the pane</dt><dd id="band">—</dd></div>
+        </dl>
+        <p id="screen-band" hidden></p>
+        <div id="screen-readings" hidden></div>
+      </section>
+
+      <form novalidate class="controls" aria-label="Geometry controls">
+        <h2>Geometry</h2>
+        <div class="field angle-field">
+          <label for="angle">Sun elevation <span>°</span></label>
+          <div class="angle-inputs">
+            <input type="range" id="angle-slider" aria-label="Sun elevation in degrees" min="0" max="85" step="0.1" value="25">
+            <input id="angle" type="number" step="any" min="0" max="85" value="25" aria-describedby="angle-error">
+          </div>
+          <small id="angle-error"></small>
+        </div>
+        <div class="fields" id="main-fields"></div>
+        <fieldset><legend><label><input type="checkbox" id="screenEnabled"> Add opaque screen</label></legend>
+          <div class="fields" id="screen-fields"></div>
+        </fieldset>
+        <div class="model-note"><h3>Model scope</h3><p>A vertical mirror and a point eye share one vertical plane. The result tests ray geometry only. Azimuth, surface roughness and brightness are outside the model.</p></div>
+      </form>
+    </div>
+    <footer>Reflection model after <a href="https://openstax.org/books/university-physics-volume-3/pages/1-2-the-law-of-reflection">OpenStax, University Physics Vol. 3, §1.2</a>. Built with OpenAI Codex assistance.</footer>
+  </main>
+</body>
+</html>

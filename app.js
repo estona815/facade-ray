@@ -1,0 +1,201 @@
+"use strict";
+
+(() => {
+  const { limits, presets, evaluate } = window.FacadeRay;
+  const el = id => document.getElementById(id);
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const precision = (n, digits = 3) => n.toFixed(digits);
+  const titles = {
+    reaches_eye: "Ray reaches the eye", misses_glazing: "Ray misses the glazing",
+    blocked_incoming: "Screen blocks the incoming ray", blocked_outgoing: "Screen blocks the reflected ray"
+  };
+  const labels = {
+    distance: "Eye distance", eye: "Eye height", paneBottom: "Glazing base", paneTop: "Glazing top",
+    screenDistance: "Screen distance", screenHeight: "Screen height"
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const caption = document.createElement("label");
+    caption.htmlFor = key;
+    caption.textContent = label + " ";
+    const unit = document.createElement("span");
+    unit.textContent = "m";
+    caption.append(unit);
+    const input = document.createElement("input");
+    Object.assign(input, { id: key, type: "number", step: "any", min: limits[key][0], max: limits[key][1] });
+    input.setAttribute("aria-describedby", key + "-error");
+    const error = document.createElement("small");
+    error.id = key + "-error";
+    field.append(caption, input, error);
+    el(key.startsWith("screen") ? "screen-fields" : "main-fields").append(field);
+  }
+
+  function currentInput() {
+    const input = { screenEnabled: el("screenEnabled").checked };
+    for (const key of Object.keys(limits)) input[key] = el(key).valueAsNumber;
+    return input;
+  }
+
+  function graph(input, result) {
+    const svg = el("diagram");
+    const width = Math.max(250, svg.clientWidth);
+    const height = Math.max(190, svg.clientHeight);
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    function shape(type, attrs = {}, value = "", parent = svg) {
+      const elem = document.createElementNS(svgNamespace, type);
+      for (const [name, val] of Object.entries(attrs)) elem.setAttribute(name, val);
+      if (value) elem.textContent = value;
+      parent.append(elem);
+      return elem;
+    }
+    shape("title", { id: "figure-title" }, "Section through glazing, ray and observer");
+    shape("desc", { id: "figure-description" }, result.valid ?
+      titles[result.status] + ". Required reflection height " + precision(result.reflectionHeight) + " metres. Both axes use the same scale." :
+      "Diagram unavailable until all geometry inputs are valid.");
+    if (!result.valid) {
+      shape("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: "#52685f", "font-size": 14 }, "Waiting for valid geometry");
+      return;
+    }
+
+    const { distance, eye, paneBottom, paneTop, screenEnabled, screenDistance, screenHeight } = input;
+    const { reflectionHeight: bounce, slope, status } = result;
+    const edgeX = distance * 1.12;
+    const topY = Math.max(paneTop, bounce + edgeX * slope, screenEnabled ? screenHeight : 0, eye) * 1.05;
+    const bottom = height - 32;
+    const margin = width < 400 ? 30 : 46;
+    const scale = Math.min((width - 2 * margin - 13) / edgeX, (bottom - 22) / topY);
+    const origin = Math.max(margin, (width - edgeX * scale) / 2);
+    const px = x => origin + x * scale;
+    const py = y => bottom - y * scale;
+    const text = (x, y, value, extra = {}) => shape("text", {
+      x, y, fill: "#38544d", "font-family": "system-ui, sans-serif", "font-size": 11,
+      "paint-order": "stroke", stroke: "#eef4ed", "stroke-width": 3, "stroke-linejoin": "round", ...extra
+    }, value);
+    const line = (x1,y1,x2,y2,attrs) => shape("line",{ x1,y1,x2,y2,...attrs });
+    const defs = shape("defs");
+    for (const [mark,color] of [["sun","#a15a17"],["eye","#1d7067"]]) {
+      const marker = shape("marker",{ id:"ray-arrow-"+mark, viewBox:"0 0 8 8", refX:6, refY:4, markerWidth:4, markerHeight:4, orient:"auto" },"",defs);
+      shape("path",{d:"M0 0 L8 4 L0 8 Z",fill:color},"",marker);
+    }
+    // Select one grid step for both axes so the background stays square.
+    const roughStep = 34 / scale;
+    const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+    const step = magnitude * [1,2,5,10].find(n => n * magnitude >= roughStep);
+    for (let n = 0; py(n * step) >= 9; n++) {
+      const y = py(n * step);
+      line(0,y,width,y,{stroke:"#d7e3d8","stroke-width":1});
+      if (n > 0) text(7,y-3,Number((n*step).toPrecision(5)).toString(),{fill:"#556d61","font-size":10});
+    }
+    const firstN = Math.ceil(-origin / (scale * step));
+    for (let n=firstN;px(n*step)<width;n++) line(px(n*step),0,px(n*step),bottom,{stroke:"#d7e3d8","stroke-width":1});
+    shape("rect",{ x:0,y:bottom,width,height:height-bottom,fill:"#dfe8d9" });
+    line(0,bottom,width,bottom,{stroke:"#738473","stroke-width":1.3});
+    const wallTop = Math.min(topY,paneTop + Math.max(0.5,step*0.35));
+    shape("rect",{x:origin-10,y:py(wallTop),width:10,height:bottom-py(wallTop),fill:"#b0bfb2",stroke:"#87978b"});
+    line(origin,py(paneBottom),origin,py(paneTop),{stroke:"#28666b","stroke-width":7});
+    for (const y of [paneBottom,paneTop]) line(origin-4,py(y),origin+4,py(y),{stroke:"#183c40","stroke-width":1.5});
+    if (screenEnabled) {
+      shape("rect",{x:px(screenDistance)-3,y:py(screenHeight),width:6,height:bottom-py(screenHeight),fill:"#796a66",stroke:"#574d49"});
+    }
+
+    function path(x1,y1,x2,y2,style) {
+      const projected = style === "projected";
+      const color = projected ? "#687970" : style === "sun" ? "#a15a17" : "#1d7067";
+      const attrs = {stroke:color,"stroke-width":projected ? 1.6 : 2.7};
+      if (projected) attrs["stroke-dasharray"] = "5 4";
+      line(px(x1),py(y1),px(x2),py(y2),attrs);
+      if (!projected && Math.hypot(x2-x1,y2-y1)*scale > 26) {
+        const mx = (x1+x2)/2, my = (y1+y2)/2;
+        line(px(mx-(x2-x1)*0.015),py(my-(y2-y1)*0.015),px(mx),py(my),{...attrs,"marker-end":"url(#ray-arrow-"+style+")"});
+      }
+    }
+    const start = bounce+edgeX*slope;
+    if (status === "misses_glazing") {
+      path(edgeX,start,0,bounce,"projected");
+      path(0,bounce,distance,eye,"projected");
+    } else if (status === "blocked_incoming") {
+      path(edgeX,start,screenDistance,result.incomingHeight,"sun");
+      path(screenDistance,result.incomingHeight,0,bounce,"projected");
+      path(0,bounce,distance,eye,"projected");
+    } else {
+      path(edgeX,start,0,bounce,"sun");
+      if (status === "blocked_outgoing") {
+        path(0,bounce,screenDistance,result.outgoingHeight,"eye");
+        path(screenDistance,result.outgoingHeight,distance,eye,"projected");
+      } else path(0,bounce,distance,eye,"eye");
+    }
+    const reachedFacade = status !== "misses_glazing" && status !== "blocked_incoming";
+    shape("circle",{cx:origin,cy:py(bounce),r:4,fill:reachedFacade?"#285b52":"#eef4ed",stroke:reachedFacade?"#153d38":"#687970","stroke-width":1.8});
+    if (status.startsWith("blocked")) {
+      const y = status === "blocked_incoming" ? result.incomingHeight : result.outgoingHeight;
+      shape("circle",{cx:px(screenDistance),cy:py(y),r:4.3,stroke:"#753e28",fill:"#f7c481","stroke-width":2});
+    }
+    line(px(distance),py(eye),px(distance),bottom,{stroke:"#50645c","stroke-dasharray":"3 3"});
+    shape("circle",{cx:px(distance),cy:py(eye),r:4,fill:"#fff",stroke:"#244c45","stroke-width":2.2});
+    text(px(distance),py(eye)-9,"Eye",{"text-anchor":"middle"});
+    text(origin+8,Math.min(bottom-6,Math.max(13,py(paneTop)-7)),"Glazing");
+    text(origin,bottom+17,"0 m",{"text-anchor":"middle"});
+    text(px(distance),bottom+17,Number(distance.toFixed(3))+" m",{"text-anchor":"middle"});
+  }
+
+  function render() {
+    const input = currentInput();
+    const result = evaluate(input);
+    for (const key of Object.keys(limits)) {
+      const error = result.errors?.[key] || "";
+      el(key+"-error").textContent = error;
+      el(key).setAttribute("aria-invalid", String(Boolean(error)));
+      if (key.startsWith("screen")) el(key).disabled = !input.screenEnabled;
+    }
+    if (Number.isFinite(input.angle) && !result.errors?.angle) el("angle-slider").value = input.angle;
+    document.querySelectorAll("[data-case]").forEach(button => {
+      const preset = presets[Number(button.dataset.case)];
+      const same = Object.keys(preset).every(key => input[key] === preset[key]);
+      button.setAttribute("aria-pressed",String(same));
+    });
+    el("outcome").dataset.state = result.status;
+    const explanations = {
+      reaches_eye: "The reflected path crosses the eye at the selected distance.",
+      misses_glazing: "The required bounce lies outside the pane. Dashed lines show the construction only.",
+      blocked_incoming: "The sunlight meets the screen before it reaches the pane.",
+      blocked_outgoing: "The ray reaches the pane, then meets the screen before the eye."
+    };
+    el("verdict").textContent = titles[result.status] || "Check the geometry";
+    el("explanation").textContent = explanations[result.status] || "Correct the marked inputs to trace the ray.";
+    el("bounce").textContent = result.valid ? precision(result.reflectionHeight)+" m" : "—";
+    el("band").textContent = result.valid ? (result.angleBand ? result.angleBand.map(n=>precision(n,2)+"°").join(" – ") : "None from 0° to 85°") : "—";
+    const screenBand = el("screen-band");
+    screenBand.hidden = !(result.valid && input.screenEnabled);
+    if (!screenBand.hidden) {
+      const band = result.visibleBand;
+      let interval = "No angle reaches the eye.";
+      if (band) {
+        if (band.min === band.max) interval = precision(band.min,3) + "° only.";
+        else if (band.minInclusive) interval = precision(band.min,3) + "° to " + precision(band.max,3) + "°, both ends included.";
+        else interval = "Above " + precision(band.min,3) + "° through " + precision(band.max,3) + "°.";
+      }
+      screenBand.textContent = "With screen: " + interval;
+    } else screenBand.textContent = "";
+    const readings = el("screen-readings");
+    readings.hidden = !(result.valid && input.screenEnabled && result.paneHit);
+    readings.textContent = readings.hidden ? "" :
+      "At the screen, the unobstructed incoming and reflected paths would be " + precision(result.incomingHeight) + " m and " + precision(result.outgoingHeight) + " m high.";
+    graph(input,result);
+  }
+  function loadPreset(index) {
+    const preset = presets[index];
+    for (const key of Object.keys(limits)) el(key).value = preset[key];
+    el("screenEnabled").checked = preset.screenEnabled;
+    render();
+  }
+  document.querySelector("form").addEventListener("submit",e=>e.preventDefault());
+  document.querySelector("form").addEventListener("input",event=>{
+    if (event.target.id === "angle-slider") el("angle").value = event.target.value;
+    render();
+  });
+  document.querySelectorAll("[data-case]").forEach(button=>button.addEventListener("click",()=>loadPreset(Number(button.dataset.case))));
+  new ResizeObserver(()=>graph(currentInput(),evaluate(currentInput()))).observe(el("diagram"));
+  loadPreset(0);
+})();
