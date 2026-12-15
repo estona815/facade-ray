@@ -140,6 +140,26 @@
     text(px(distance),bottom+17,Number(distance.toFixed(3))+" m",{"text-anchor":"middle"});
   }
 
+  function edgeGap(input, result) {
+    // Follow the physical path only up to the first obstruction.
+    const incoming = result.status === "blocked_incoming";
+    const height = incoming ? result.incomingHeight : result.outgoingHeight;
+    const leg = incoming ? "Incoming ray" : "Reflected ray";
+    const delta = height - input.screenHeight;
+    // The model treats contact within 1e-10 m as blocked.
+    if (Math.abs(delta) <= 1e-10) return leg + " touches the screen edge (blocked).";
+    const mm = Math.abs(delta) * 1000;
+    const amount = mm < 0.001 ? "less than 0.001" : String(Number(mm.toFixed(3)));
+    return leg + " is " + amount + " mm " + (delta > 0 ? "above" : "below") + " the screen top.";
+  }
+
+  function intervalDigits(lo, hi) {
+    for (let digits = 5; digits < 12; digits++) {
+      if (precision(lo, digits) !== precision(hi, digits)) return digits;
+    }
+    return 12;
+  }
+
   function render() {
     const input = currentInput();
     const result = evaluate(input);
@@ -165,23 +185,24 @@
     el("verdict").textContent = titles[result.status] || "Check the geometry";
     el("explanation").textContent = explanations[result.status] || "Correct the marked inputs to trace the ray.";
     el("bounce").textContent = result.valid ? precision(result.reflectionHeight)+" m" : "—";
-    el("band").textContent = result.valid ? (result.angleBand ? result.angleBand.map(n=>precision(n,5)+"°").join(" – ") : "None from 0° to 85°") : "—";
+    el("band").textContent = result.valid ? (result.angleBand ? result.angleBand.map(n=>precision(n,intervalDigits(...result.angleBand))+"°").join(" – ") : "None from 0° to 85°") : "—";
     const screenBand = el("screen-band");
     screenBand.hidden = !(result.valid && input.screenEnabled);
     if (!screenBand.hidden) {
       const band = result.visibleBand;
       let interval = "No angle reaches the eye.";
       if (band) {
-        if (band.min === band.max) interval = precision(band.min,5) + "° only.";
-        else if (band.minInclusive) interval = precision(band.min,5) + "° to " + precision(band.max,5) + "°, both ends included.";
-        else interval = "Above " + precision(band.min,5) + "° through " + precision(band.max,5) + "°.";
+        const digits = intervalDigits(band.min, band.max);
+        if (band.min === band.max) interval = precision(band.min,digits) + "° only.";
+        else if (band.minInclusive) interval = precision(band.min,digits) + "° to " + precision(band.max,digits) + "°, both ends included.";
+        else interval = "Above " + precision(band.min,digits) + "° through " + precision(band.max,digits) + "°.";
       }
       screenBand.textContent = "With screen (approx.): " + interval;
     } else screenBand.textContent = "";
     const readings = el("screen-readings");
     readings.hidden = !(result.valid && input.screenEnabled && result.paneHit);
     readings.textContent = readings.hidden ? "" :
-      "At the screen, the unobstructed incoming and reflected paths would be " + precision(result.incomingHeight) + " m and " + precision(result.outgoingHeight) + " m high.";
+      edgeGap(input, result) + " Approximate heights without obstruction: incoming " + precision(result.incomingHeight) + " m, reflected " + precision(result.outgoingHeight) + " m.";
     const span = result.visibleBand;
     el("edges").hidden = !span;
     if (span) {
