@@ -39,3 +39,7 @@ node -e "const m = require('./model.js'); for (const p of m.presets) { const r =
 ```
 
 External reference: [OpenStax, University Physics Volume 3, §1.2, The Law of Reflection](https://openstax.org/books/university-physics-volume-3/pages/1-2-the-law-of-reflection). OpenAI Codex assisted with the geometry implementation, interface, writing and verification. The example cases are synthetic. No online service, API key, external font or runtime AI is used.
+
+## Replay a grazing ray
+
+Select Screen interception, then Lower limit, Midpoint and Upper limit. The lower ray touches the screen and is blocked. The midpoint clears it. The upper ray touches the top of the pane and still reaches the eye. The buttons use the computed angles directly. Rounding a boundary before entering it can put the ray on the other side. For example, 29.36° exceeds the default upper limit of about 29.35775°. The slider moves in tenths of a degree.

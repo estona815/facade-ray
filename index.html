@@ -31,10 +31,20 @@
         </div>
         <dl class="metrics">
           <div><dt>Required reflection height</dt><dd id="bounce">—</dd></div>
-          <div><dt>Angles that meet the pane</dt><dd id="band">—</dd></div>
+          <div><dt>Pane angles (approx.)</dt><dd id="band">—</dd></div>
         </dl>
         <p id="screen-band" hidden></p>
         <div id="screen-readings" hidden></div>
+        <section id="edges" hidden aria-label="Test the angular limits">
+          <h3>Test the limits</h3>
+          <p id="edge-note"></p>
+          <div class="presets">
+            <button type="button" id="low">Lower limit</button>
+            <button type="button" id="middle">Midpoint</button>
+            <button type="button" id="high">Upper limit</button>
+          </div>
+          <output id="chosen" for="angle"></output>
+        </section>
       </section>
 
       <form novalidate class="controls" aria-label="Geometry controls">

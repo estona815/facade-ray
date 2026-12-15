@@ -165,23 +165,39 @@
     el("verdict").textContent = titles[result.status] || "Check the geometry";
     el("explanation").textContent = explanations[result.status] || "Correct the marked inputs to trace the ray.";
     el("bounce").textContent = result.valid ? precision(result.reflectionHeight)+" m" : "—";
-    el("band").textContent = result.valid ? (result.angleBand ? result.angleBand.map(n=>precision(n,2)+"°").join(" – ") : "None from 0° to 85°") : "—";
+    el("band").textContent = result.valid ? (result.angleBand ? result.angleBand.map(n=>precision(n,5)+"°").join(" – ") : "None from 0° to 85°") : "—";
     const screenBand = el("screen-band");
     screenBand.hidden = !(result.valid && input.screenEnabled);
     if (!screenBand.hidden) {
       const band = result.visibleBand;
       let interval = "No angle reaches the eye.";
       if (band) {
-        if (band.min === band.max) interval = precision(band.min,3) + "° only.";
-        else if (band.minInclusive) interval = precision(band.min,3) + "° to " + precision(band.max,3) + "°, both ends included.";
-        else interval = "Above " + precision(band.min,3) + "° through " + precision(band.max,3) + "°.";
+        if (band.min === band.max) interval = precision(band.min,5) + "° only.";
+        else if (band.minInclusive) interval = precision(band.min,5) + "° to " + precision(band.max,5) + "°, both ends included.";
+        else interval = "Above " + precision(band.min,5) + "° through " + precision(band.max,5) + "°.";
       }
-      screenBand.textContent = "With screen: " + interval;
+      screenBand.textContent = "With screen (approx.): " + interval;
     } else screenBand.textContent = "";
     const readings = el("screen-readings");
     readings.hidden = !(result.valid && input.screenEnabled && result.paneHit);
     readings.textContent = readings.hidden ? "" :
       "At the screen, the unobstructed incoming and reflected paths would be " + precision(result.incomingHeight) + " m and " + precision(result.outgoingHeight) + " m high.";
+    const span = result.visibleBand;
+    el("edges").hidden = !span;
+    if (span) {
+      const single = span.min === span.max;
+      el("edge-note").textContent = "Displayed limits are rounded. These buttons use the full calculated angles. " +
+        (single ? "Only one angle reaches the eye." : span.minInclusive ?
+          "Both endpoints reach the eye." : "The lower limit touches the screen and is blocked. The upper limit reaches the eye.");
+      el("low").textContent = single ? "Only angle" : "Lower limit";
+      for (const [id, value] of [["low",span.min], ["middle",(span.min+span.max)/2], ["high",span.max]]) {
+        const btn = el(id);
+        btn.hidden = single && id !== "low";
+        btn.setAttribute("aria-pressed",String(input.angle === value));
+        btn.onclick = () => { el("angle").value = String(value); render(); };
+      }
+      el("chosen").textContent = input.angle + "° · " + titles[result.status];
+    } else el("chosen").textContent = "";
     graph(input,result);
   }
   function loadPreset(index) {

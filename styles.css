@@ -54,3 +54,11 @@ footer { font-size:11px; line-height:1.6; margin: 16px 2px 0; color:#54645e; }
 a { color:#255e55; }
 @media(max-width:760px){main{padding-top:23px}.workspace{grid-template-columns:minmax(0,1fr)}.controls .fields{gap:12px 16px}.chart-head{padding:16px}.brand-icon{flex-basis:44px;height:44px}.brand-icon svg{width:35px}.outcome{margin-inline:14px}.legend,.metrics{padding-inline:15px}}
 @media(max-width:380px){main{padding-inline:10px}.chart-head span{font-size:10px}.chart-head h2{font-size:18px}.presets button{font-size:12px;padding:7px 9px}.legend{gap:9px}.metrics{gap:10px 17px}.brand-icon{display:none}}
+
+#edges {margin:14px 20px 20px;border-top:1px solid #c9d7ca;padding-top:14px;}
+#edges h3 {font-size:15px;margin:0;}
+#edges p, #chosen {font-size:13px;line-height:1.5;margin:6px 0;color:#324e46;}
+#edges .presets {display:flex;gap:7px;flex-wrap:wrap;margin:10px 0;}
+#edges button {min-height:40px;}
+#chosen {display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+#edges button:focus-visible {outline:3px solid #985109;outline-offset:2px;}
