@@ -172,9 +172,67 @@
     return 12;
   }
 
+  const comparison = document.createElement('details');
+  comparison.id = 'compareEyes';
+  comparison.style.cssText = 'margin:16px 20px;padding:14px;background:#eef4ed;color:#193d33;border-radius:10px;line-height:1.55;font-size:14px;overflow-wrap:anywhere';
+  comparison.innerHTML = '<summary style="font-weight:700;cursor:pointer">Compare two eye heights</summary>'+
+    '<p>Hold the wall and distances fixed. Test the whole 0° to 85° range, not just the selected ray.</p>'+
+    '<label for="otherEye">Second eye height (m)</label><input id="otherEye" type="number" min="0.1" max="5" step="any" value="1.8">'+
+    '<div role="status"><p id="drawnEye"></p><p id="secondEye"></p><p id="bothEyes" style="font-weight:700"></p></div>'+
+    '<div class="presets"><button type="button" id="swapEyes">Swap eye heights</button>'+
+    '<button type="button" id="applyHeight">Apply height</button></div>'+
+    '<p>Minimum screen heights use 1 cm steps. Touching the edge blocks a ray. This compares two points in an ideal section only.</p>';
+  el('edges').after(comparison);
+  function eyeSummary(input, eye) {
+    const scene = {...input, eye};
+    const result = evaluate(scene);
+    if (!result.angleBand) return {min:0, text:eye+' m · No ray meets the pane even without a screen.'};
+    // At the highest possible angle the returning ray crosses the screen
+    // at its highest point. Search the same model on whole centimetres.
+    let lo = -1, hi = 3500;
+    while (hi-lo > 1) {
+      const mid = Math.floor((hi+lo)/2);
+      if (evaluate({...scene,screenHeight:mid/100}).visibleBand) lo=mid;
+      else hi=mid;
+    }
+    return {min:hi, text:eye+' m · '+(result.visibleBand?'Some rays get through.':'All paths blocked.')+
+      ' Minimum to block all: '+(hi/100).toFixed(2)+' m.'};
+  }
+  function compareEyes(input,result) {
+    comparison.hidden = !input.screenEnabled || !result.valid;
+    const second=el('otherEye').valueAsNumber;
+    const bad=!Number.isFinite(second)||second<0.1||second>5;
+    el('otherEye').setAttribute('aria-invalid',String(bad));
+    el('swapEyes').disabled=bad||comparison.hidden;
+    const button=el('applyHeight');
+    button.disabled=true;
+    button.onclick=null;
+    button.textContent='Apply height';
+    for(const id of ['drawnEye','secondEye','bothEyes'])el(id).textContent='';
+    if(comparison.hidden)return;
+    if(bad){el('bothEyes').textContent='Enter a second eye height from 0.1 to 5 m.';return}
+    const a=eyeSummary(input,input.eye), b=eyeSummary(input,second);
+    el('drawnEye').textContent='Diagram · '+a.text;
+    el('secondEye').textContent='Comparison · '+b.text;
+    const target=Math.max(a.min,b.min);
+    if(!target){el('bothEyes').textContent='Neither point has a path to block.';return}
+    const value=(target/100).toFixed(2);
+    el('bothEyes').textContent='Minimum for both points · '+value+' m';
+    button.textContent='Set screen to '+value+' m';
+    button.disabled=input.screenHeight===target/100;
+    button.onclick=()=>{el('screenHeight').value=value;render()};
+  }
+  el('otherEye').addEventListener('input',()=>{const input=currentInput();compareEyes(input,evaluate(input))});
+  el('swapEyes').onclick=()=>{
+    const previous=el('eye').value;
+    el('eye').value=el('otherEye').value;
+    el('otherEye').value=previous;
+    render();
+  };
   function render() {
     const input = currentInput();
     const result = evaluate(input);
+    compareEyes(input,result);
     for (const key of Object.keys(limits)) {
       const error = result.errors?.[key] || "";
       el(key+"-error").textContent = error;
@@ -234,6 +292,7 @@
     graph(input,result);
   }
   function loadPreset(index) {
+    el('otherEye').value='1.8';
     const preset = presets[index];
     for (const key of Object.keys(limits)) el(key).value = preset[key];
     el("screenEnabled").checked = preset.screenEnabled;
