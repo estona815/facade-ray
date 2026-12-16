@@ -236,8 +236,10 @@
     '<p>Start at the distance in the diagram. Include every eye height between the two values in Compare two eye heights.</p>'+
     '<label for="far">Far edge from wall (m)</label><input id="far" type="number" step="any" max="30" value="12">'+
     '<div role="status"><p id="walkSpan"></p><p id="walkRay"></p><p id="walkNet" style="font-weight:700"></p></div>'+
+    '<button type="button" id="traceFar">Trace exact far ray</button> <button type="button" hidden id="restoreNear">Restore start</button>'+
+    '<p id="traceNote">The angle shown is rounded. Trace with the full value to avoid missing the edge.</p>'+
     '<button id="walkApply" type="button">Apply height</button>'+
-    '<p>Why the far edge? A higher eye or a longer distance can only raise the highest return path at the screen, until the glass limits it. Eyes above the glass have no path here. The diagram stays at the start.</p>'+
+    '<p>Why the far edge? A higher eye or a longer distance can only raise the highest return path at the screen, until the glass limits it. Eyes above the glass have no path here. Tracing moves the diagram to the far edge. Restore start returns to the original distance, angle and eye heights, keeping any screen adjustment.</p>'+
     '<small>Ideal 2D geometry, 0° to 85°. Screen heights rounded up to centimetres. No allowance for installation error or brightness.</small>';
   comparison.after(walk);
   function walkingRange(input,second,far){
@@ -254,7 +256,19 @@
     const hit=evaluate({...scene,angle});
     return {eye,angle,cross:hit.outgoingHeight,open:hit.status==='reaches_eye',cm:eyeSummary(scene,eye).min};
   }
+  let start=null;
+  el('restoreNear').onclick=()=>{
+    if(!start)return;
+    for(const [id,value] of Object.entries(start))el(id).value=value;
+    start=null;
+    render();
+  };
   function showWalk(){
+    const trace=el('traceFar');
+    trace.hidden=true;
+    trace.onclick=null;
+    el('restoreNear').hidden=!start;
+    el('traceNote').hidden=true;
     const input=currentInput(),second=el('otherEye').valueAsNumber,far=el('far').valueAsNumber;
     walk.hidden=comparison.hidden;
     for(const id of ['walkSpan','walkRay','walkNet'])el(id).textContent='';
@@ -269,7 +283,17 @@
     const r=walkingRange(input,second,far);
     el('walkSpan').textContent='Distance '+input.distance+'–'+far+' m · Eyes '+Math.min(input.eye,second)+'–'+Math.max(input.eye,second)+' m';
     if(!r){el('walkNet').textContent='No path meets the glass anywhere in this range.';return}
-    el('walkRay').textContent='Highest crossing at the screen ≈ '+r.cross.toFixed(4)+' m. Trace it at '+far+' m from the wall with eye height '+r.eye+' m and sun angle ≈ '+r.angle.toFixed(5)+'°.';
+    el('walkRay').textContent='Highest crossing at the screen ≈ '+r.cross.toFixed(4)+' m. At '+far+' m from the wall with eye height '+r.eye+' m and sun angle ≈ '+r.angle.toFixed(5)+'°.';
+    trace.hidden=false;
+    el('traceNote').hidden=false;
+    trace.onclick=()=>{
+      if(!start)start=Object.fromEntries(['angle','distance','eye','otherEye'].map(id=>[id,el(id).value]));
+      el('otherEye').value=Math.min(input.eye,second);
+      el('eye').value=r.eye;
+      el('distance').value=far;
+      el('angle').value=r.angle;
+      render();
+    };
     const value=(r.cm/100).toFixed(2);
     el('walkNet').textContent=(r.open?'A ray gets through.':'All paths blocked.')+' Minimum for the range: '+value+' m.';
     button.hidden=false;
@@ -341,6 +365,8 @@
     graph(input,result);
   }
   function loadPreset(index) {
+    start=null;
+    el('far').value='12';
     el('otherEye').value='1.8';
     const preset = presets[index];
     for (const key of Object.keys(limits)) el(key).value = preset[key];
