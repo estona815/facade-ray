@@ -239,7 +239,7 @@
     '<button type="button" id="traceFar">Trace exact far ray</button> <button type="button" hidden id="restoreNear">Restore start</button>'+
     '<p id="traceNote">The angle shown is rounded. Trace with the full value to avoid missing the edge.</p>'+
     '<button id="walkApply" type="button">Apply height</button>'+
-    '<p>Why the far edge? A higher eye or a longer distance can only raise the highest return path at the screen, until the glass limits it. Eyes above the glass have no path here. Tracing moves the diagram to the far edge. Restore start returns to the original distance, angle and eye heights, keeping any screen adjustment.</p>'+
+    '<p>Why the far edge? A higher eye or a longer distance can only raise the highest return path at the screen, until the glass limits it. Eyes above the glass have no path here. Tracing moves the diagram to the far edge. Restore start returns to the original distance, angle and eye heights, keeping the adjusted height. If the new screen position is at or beyond the start, the original screen position returns too.</p>'+
     '<small>Ideal 2D geometry, 0° to 85°. Screen heights rounded up to centimetres. No allowance for installation error or brightness.</small>';
   comparison.after(walk);
   function walkingRange(input,second,far){
@@ -257,8 +257,36 @@
     return {eye,angle,cross:hit.outgoingHeight,open:hit.status==='reaches_eye',cm:eyeSummary(scene,eye).min};
   }
   let start=null;
+  let originalScreen;
+  // Keep the scene and its exact floating-point angles in this history entry only.
+  const fields=[...Object.keys(limits),'otherEye','far'];
+  window.addEventListener('pagehide',()=>{
+    const scene={
+      values:fields.map(id=>el(id).value), enabled:el('screenEnabled').checked,
+      compare:comparison.open, walk:walk.open, start, originalScreen
+    };
+    try { history.replaceState({...history.state,facadeV1:scene},''); }
+    catch { /* Restoring form values still requires a fresh render. */ }
+  });
+  window.addEventListener('pageshow',()=>{
+    const scene=history.state?.facadeV1;
+    // Browser form restoration can run after pageshow.
+    setTimeout(()=>{
+      if(scene && scene.values.length===fields.length){
+        fields.forEach((id,i)=>{el(id).value=scene.values[i]});
+        el('screenEnabled').checked=scene.enabled;
+        comparison.open=scene.compare;
+        walk.open=scene.walk;
+        start=scene.start;
+        originalScreen=scene.originalScreen;
+      }
+      render();
+    },0);
+  });
   el('restoreNear').onclick=()=>{
     if(!start)return;
+    if(el('screenDistance').valueAsNumber>=Number(start.distance))
+      el('screenDistance').value=originalScreen;
     for(const [id,value] of Object.entries(start))el(id).value=value;
     start=null;
     render();
@@ -268,6 +296,8 @@
     trace.hidden=true;
     trace.onclick=null;
     el('restoreNear').hidden=!start;
+    el('restoreNear').textContent=start && el('screenDistance').valueAsNumber>=Number(start.distance)
+      ? 'Restore start and screen position ('+originalScreen+' m)' : 'Restore start';
     el('traceNote').hidden=true;
     const input=currentInput(),second=el('otherEye').valueAsNumber,far=el('far').valueAsNumber;
     walk.hidden=comparison.hidden;
@@ -287,6 +317,7 @@
     trace.hidden=false;
     el('traceNote').hidden=false;
     trace.onclick=()=>{
+      if(!start)originalScreen=el('screenDistance').value;
       if(!start)start=Object.fromEntries(['angle','distance','eye','otherEye'].map(id=>[id,el(id).value]));
       el('otherEye').value=Math.min(input.eye,second);
       el('eye').value=r.eye;
