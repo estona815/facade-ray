@@ -134,10 +134,22 @@
     }
     line(px(distance),py(eye),px(distance),bottom,{stroke:"#50645c","stroke-dasharray":"3 3"});
     shape("circle",{cx:px(distance),cy:py(eye),r:4,fill:"#fff",stroke:"#244c45","stroke-width":2.2});
-    text(px(distance),py(eye)-9,"Eye",{"text-anchor":"middle"});
-    text(origin+8,Math.min(bottom-6,Math.max(13,py(paneTop)-7)),"Glazing");
-    text(origin,bottom+17,"0 m",{"text-anchor":"middle"});
-    text(px(distance),bottom+17,Number(distance.toFixed(3))+" m",{"text-anchor":"middle"});
+    // Keep the same scale. Move only the labels when the section is narrow.
+    const compact = px(distance) - origin < 86;
+    const glassY = Math.min(bottom-6,Math.max(13,py(paneTop)-7));
+    const distanceLabel = Number(distance.toFixed(3)) + " m";
+    if (compact) {
+      text(px(distance)+9,py(eye)-6,"Eye");
+      text(origin-15,glassY,"Glazing",{"text-anchor":"end"});
+      for (const x of [origin,px(distance)]) line(x,bottom,x,bottom+6,{stroke:"#50645c"});
+      text(origin-4,bottom+19,"0 m",{"text-anchor":"end"});
+      text(px(distance)+4,bottom+19,distanceLabel);
+    } else {
+      text(px(distance),py(eye)-9,"Eye",{"text-anchor":"middle"});
+      text(origin+8,glassY,"Glazing");
+      text(origin,bottom+17,"0 m",{"text-anchor":"middle"});
+      text(px(distance),bottom+17,distanceLabel,{"text-anchor":"middle"});
+    }
   }
 
   function edgeGap(input, result) {
