@@ -229,10 +229,59 @@
     el('otherEye').value=previous;
     render();
   };
+  const walk = document.createElement('details');
+  walk.id='walk';
+  walk.style.cssText=comparison.style.cssText+';background:#fff4d9;color:#513914';
+  walk.innerHTML='<summary style="font-weight:700;cursor:pointer">What if the pedestrian moves farther away?</summary>'+
+    '<p>Start at the distance in the diagram. Include every eye height between the two values in Compare two eye heights.</p>'+
+    '<label for="far">Far edge from wall (m)</label><input id="far" type="number" step="any" max="30" value="12">'+
+    '<div role="status"><p id="walkSpan"></p><p id="walkRay"></p><p id="walkNet" style="font-weight:700"></p></div>'+
+    '<button id="walkApply" type="button">Apply height</button>'+
+    '<p>Why the far edge? A higher eye or a longer distance can only raise the highest return path at the screen, until the glass limits it. Eyes above the glass have no path here. The diagram stays at the start.</p>'+
+    '<small>Ideal 2D geometry, 0° to 85°. Screen heights rounded up to centimetres. No allowance for installation error or brightness.</small>';
+  comparison.after(walk);
+  function walkingRange(input,second,far){
+    // At wall height y the returning leg crosses at y - (y-eye)*screenDistance/d.
+    // Its maximum is min(top - (top-eye)*s/d, eye + (d-s)*tan(85°)).
+    // Both terms are nondecreasing in d and eye for eye <= top and d > s.
+    const lower=Math.min(input.eye,second);
+    const eye=Math.min(input.paneTop,Math.max(input.eye,second));
+    if(eye<lower)return null;
+    const scene={...input,eye,distance:far};
+    const band=evaluate(scene).angleBand;
+    if(!band)return null;
+    const angle=band[1];
+    const hit=evaluate({...scene,angle});
+    return {eye,angle,cross:hit.outgoingHeight,open:hit.status==='reaches_eye',cm:eyeSummary(scene,eye).min};
+  }
+  function showWalk(){
+    const input=currentInput(),second=el('otherEye').valueAsNumber,far=el('far').valueAsNumber;
+    walk.hidden=comparison.hidden;
+    for(const id of ['walkSpan','walkRay','walkNet'])el(id).textContent='';
+    const button=el('walkApply');
+    button.hidden=true;button.onclick=null;
+    if(walk.hidden)return;
+    el('far').min=input.distance;
+    const bad=!Number.isFinite(far)||far<input.distance||far>30;
+    el('far').setAttribute('aria-invalid',String(bad));
+    if(!(second>=0.1&&second<=5)){el('walkNet').textContent='Check the second eye height above.';return}
+    if(bad){el('walkNet').textContent='Enter a far edge from '+input.distance+' to 30 m.';return}
+    const r=walkingRange(input,second,far);
+    el('walkSpan').textContent='Distance '+input.distance+'–'+far+' m · Eyes '+Math.min(input.eye,second)+'–'+Math.max(input.eye,second)+' m';
+    if(!r){el('walkNet').textContent='No path meets the glass anywhere in this range.';return}
+    el('walkRay').textContent='Highest crossing at the screen ≈ '+r.cross.toFixed(4)+' m. Trace it at '+far+' m from the wall with eye height '+r.eye+' m and sun angle ≈ '+r.angle.toFixed(5)+'°.';
+    const value=(r.cm/100).toFixed(2);
+    el('walkNet').textContent=(r.open?'A ray gets through.':'All paths blocked.')+' Minimum for the range: '+value+' m.';
+    button.hidden=false;
+    button.disabled=input.screenHeight===r.cm/100;
+    button.textContent='Set screen to '+value+' m';
+    button.onclick=()=>{el('screenHeight').value=value;render()};
+  }
+  for(const id of ['otherEye','far'])el(id).addEventListener('input',showWalk);
   function render() {
     const input = currentInput();
     const result = evaluate(input);
-    compareEyes(input,result);
+    compareEyes(input,result);showWalk();
     for (const key of Object.keys(limits)) {
       const error = result.errors?.[key] || "";
       el(key+"-error").textContent = error;
